@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Cricket Score Counter</string>
+    <string name="title_activity_main">Cricket Score Counter</string>
+    <string name="package_name">com.cricketscorecounter.mobile</string>
+    <string name="custom_url_scheme">com.cricketscorecounter.mobile</string>
+    <string name="server_client_id">798809014639-2ium3mtrfdk1k8sas06cpcjrghoq5g1e.apps.googleusercontent.com</string>
+</resources>

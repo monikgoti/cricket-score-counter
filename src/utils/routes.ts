@@ -1,0 +1,17 @@
+
+export const normalizePath = (path: string): string => {
+  if (!path) return "/";
+  return path.startsWith("/") ? path : `/${path}`;
+};
+
+export const toVersionedPath = (path: string, _useV1: boolean): string => {
+  const normalized = normalizePath(path);
+  const basePath =
+    normalized === "/v1"
+      ? "/"
+      : normalized.startsWith("/v1/")
+      ? normalized.slice(3)
+      : normalized;
+  return basePath;
+};
+

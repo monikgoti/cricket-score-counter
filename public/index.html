@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <!-- Google tag (gtag.js) -->
+    <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
+    <link rel="preconnect" href="https://www.google-analytics.com" crossorigin />
+    <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
+    <link rel="dns-prefetch" href="https://www.google-analytics.com" />
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-QNNV8RSX6R"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      function getStoredGAUserId(){
+        try {
+          var rawUser = window.localStorage.getItem("cricket-auth-user");
+          if (!rawUser) return null;
+          var user = JSON.parse(rawUser);
+          var userId = user && (user.id || user._id || user.userId);
+          return typeof userId === "string" && userId.trim() ? userId.trim() : null;
+        } catch (error) {
+          return null;
+        }
+      }
+      // Where this page is running: the iOS app serves it from
+      // capacitor://localhost, the Android app from https://localhost.
+      var gaIsIosApp = window.location.protocol === "capacitor:";
+      var gaIsAndroidApp =
+        !gaIsIosApp && window.location.hostname === "localhost" && /Android/i.test(navigator.userAgent);
+      window.__GA_APP_PLATFORM__ = gaIsIosApp ? "ios" : gaIsAndroidApp ? "android" : "web";
+      // iOS doesn't allow cookies on capacitor:// pages, and GA4 normally keeps
+      // the visitor's client ID in a cookie. Keep it in localStorage instead so
+      // iOS users are counted once (not as a new user every launch).
+      function getIosGAClientId(){
+        var key = "cricket-score-counter-ga-client-id";
+        try {
+          var existing = window.localStorage.getItem(key);
+          if (existing) return existing;
+          var id = Math.floor(Math.random() * 2147483647) + "." + Math.floor(Date.now() / 1000);
+          window.localStorage.setItem(key, id);
+          return id;
+        } catch (error) {
+          return undefined;
+        }
+      }
+      gtag('js', new Date());
+      // Sent with every event, so reports can be split by web / android / ios
+      // (register "app_platform" as a custom dimension in GA4 to see it).
+      gtag('set', { app_platform: window.__GA_APP_PLATFORM__ });
+      var gtagConfig = {
+        send_page_view: false // IMPORTANT for SPA
+      };
+      if (gaIsIosApp) {
+        gtagConfig.client_storage = 'none';
+        var iosClientId = getIosGAClientId();
+        if (iosClientId) gtagConfig.client_id = iosClientId;
+        // Report real site URLs instead of capacitor://localhost/... so app
+        // pages line up with the same pages on the website.
+        gtagConfig.page_location =
+          "https://www.cricket-score-counter.com" + window.location.pathname + window.location.search;
+      }
+      // Set REACT_APP_GA_DEBUG=true for a test build (e.g. a TestFlight build)
+      // to see its events live in GA4 Admin > DebugView. Leave unset in release.
+      if ("%REACT_APP_GA_DEBUG%" === "true") {
+        gtagConfig.debug_mode = true;
+      }
+      var storedGAUserId = getStoredGAUserId();
+      if (storedGAUserId) {
+        gtagConfig.user_id = storedGAUserId;
+      }
+      gtag('config', 'G-QNNV8RSX6R', gtagConfig);
+
+      // iOS app only: gtag.js refuses to send anything from a page that isn't
+      // http(s), and the iOS app runs at capacitor://localhost. So on iOS,
+      // replace window.gtag with a small sender that posts the same GA4 hits
+      // gtag.js would send to the GA4 collect endpoint. Every existing
+      // gtag("event" / "set") call in the app keeps working unchanged.
+      (function createIosGtag(){
+        if (!gaIsIosApp) return;
+        var TID = 'G-QNNV8RSX6R';
+        var ENDPOINT = 'https://region1.google-analytics.com/g/collect';
+        var SESSION_KEY = 'cricket-score-counter-ga-session';
+        var SESSION_TIMEOUT_MS = 30 * 60 * 1000;
+        var state = {
+          cid: gtagConfig.client_id || (Math.floor(Math.random() * 2147483647) + '.' + Math.floor(Date.now() / 1000)),
+          uid: gtagConfig.user_id || null,
+          debug: gtagConfig.debug_mode === true,
+          pageLocation: gtagConfig.page_location,
+          defaults: { app_platform: 'ios' },
+          pageId: Math.floor(Math.random() * 2147483647),
+          seq: 0,
+          lastActiveAt: Date.now(),
+          engagedMs: 0
+        };
+        var firstVisit = false;
+        try { firstVisit = !window.localStorage.getItem('cricket-score-counter-ga-seen'); window.localStorage.setItem('cricket-score-counter-ga-seen', '1'); } catch (e) {}
+
+        function readSession(){ try { return JSON.parse(window.localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } }
+        function writeSession(v){ try { window.localStorage.setItem(SESSION_KEY, JSON.stringify(v)); } catch (e) {} }
+        // GA4 sessions: a new one after 30 minutes without activity.
+        function currentSession(){
+          var now = Date.now();
+          var sess = readSession();
+          var isNew = !sess || now - sess.lastAt > SESSION_TIMEOUT_MS;
+          if (isNew) sess = { id: Math.floor(now / 1000), count: ((sess && sess.count) || 0) + 1, hits: 0, lastAt: now };
+          sess.hits += 1; sess.lastAt = now;
+          writeSession(sess);
+          return { id: sess.id, count: sess.count, isNew: isNew, engaged: sess.hits > 1 };
+        }
+        // Foreground time since the last hit; GA4 needs this to count active users.
+        function takeEngagementMs(){
+          var now = Date.now();
+          if (document.visibilityState !== 'hidden') state.engagedMs += now - state.lastActiveAt;
+          state.lastActiveAt = now;
+          var ms = Math.min(state.engagedMs, SESSION_TIMEOUT_MS); state.engagedMs = 0;
+          return ms;
+        }
+        function send(eventName, params){
+          var sess = currentSession();
+          var q = {
+            v: '2', tid: TID, cid: state.cid, _p: state.pageId, _s: ++state.seq,
+            sid: sess.id, sct: sess.count, seg: sess.engaged ? '1' : '0',
+            en: eventName, _et: takeEngagementMs(),
+            dl: state.pageLocation || ('https://www.cricket-score-counter.com' + window.location.pathname),
+            dt: document.title, ul: (navigator.language || '').toLowerCase(),
+            sr: (window.screen ? window.screen.width + 'x' + window.screen.height : '')
+          };
+          if (sess.isNew) { q._ss = '1'; q._nsi = '1'; }
+          if (firstVisit) { q._fv = '1'; firstVisit = false; }
+          if (state.uid) q.uid = state.uid;
+          if (state.debug) q._dbg = '1';
+          var all = {}, k;
+          for (k in state.defaults) all[k] = state.defaults[k];
+          for (k in (params || {})) all[k] = params[k];
+          for (k in all) {
+            var v = all[k];
+            if (v === undefined || v === null || v === '' || k === 'event' || k === 'page_location' || k === 'send_to') continue;
+            if (typeof v === 'number' && isFinite(v)) q['epn.' + k] = v;
+            else if (typeof v === 'string' || typeof v === 'boolean') q['ep.' + k] = String(v).slice(0, 100);
+          }
+          var url = ENDPOINT + '?' + Object.keys(q).map(function(key){ return encodeURIComponent(key) + '=' + encodeURIComponent(q[key]); }).join('&');
+          try {
+            if (navigator.sendBeacon && navigator.sendBeacon(url)) return;
+          } catch (e) {}
+          try { fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true, credentials: 'omit' }); } catch (e) { new Image().src = url; }
+        }
+        window.gtag = function(command, a, b){
+          if (command === 'event' && typeof a === 'string') { send(a, b); return; }
+          if (command === 'set' && a && typeof a === 'object') {
+            if ('user_id' in a) state.uid = a.user_id || null;
+            if (a.page_location) state.pageLocation = a.page_location;
+            for (var key in a) if (key !== 'user_id' && key !== 'page_location') state.defaults[key] = a[key];
+            return;
+          }
+          if (command === 'config' && b && typeof b === 'object') {
+            if ('user_id' in b) state.uid = b.user_id || null;
+            if (b.page_location) state.pageLocation = b.page_location;
+          }
+        };
+        // Report foreground time when the app goes to the background.
+        document.addEventListener('visibilitychange', function(){
+          if (document.visibilityState === 'hidden') send('user_engagement', {});
+          else state.lastActiveAt = Date.now();
+        });
+      })();
+    </script>
+    <!-- Google Tag Manager -->
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+    })(window,document,'script','dataLayer','GTM-T4BC7NF8');</script>
+    <!-- End Google Tag Manager -->
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/png" href="/images/new_logo.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="theme-color" content="#0F2E25" />
+    <meta name="robots" content="index,follow" data-react-helmet="true" />
+    <meta name="google-adsense-account" content="ca-pub-6031242056409187" />
+    <!-- Fallback head tags for the bare SPA shell. Every page renders
+         MetaHelmet, and react-helmet only replaces tags that carry
+         data-react-helmet="true" -- without it each prerendered page shipped
+         TWO descriptions/og tags and TWO canonicals (the first always
+         pointing at the homepage), which tells Google every page is a copy
+         of "/". Keep the attribute on every tag MetaHelmet also emits. -->
+    <meta name="description" content="Free app to score your own cricket matches ball by ball. Track runs, wickets and overs and share a live scorecard with friends - gully, box or club cricket." data-react-helmet="true" />
+    <meta name="author" content="Cricket Score Counter Team" />
+    <meta property="og:title" content="Cricket Score Counter | Free Cricket Scoring App for Local Matches" data-react-helmet="true" />
+    <meta property="og:description" content="Free app to score your own cricket matches ball by ball. Track runs, wickets and overs and share a live scorecard with friends - gully, box or club cricket." data-react-helmet="true" />
+    <meta property="og:type" content="website" data-react-helmet="true" />
+    <meta property="og:url" content="https://www.cricket-score-counter.com/" data-react-helmet="true" />
+    <meta property="og:image" content="https://www.cricket-score-counter.com/images/new_logo.png" data-react-helmet="true" />
+    <meta name="twitter:card" content="summary_large_image" data-react-helmet="true" />
+    <meta name="twitter:title" content="Cricket Score Counter | Free Cricket Scoring App for Local Matches" data-react-helmet="true" />
+    <meta name="twitter:description" content="Free app to score your own cricket matches ball by ball. Track runs, wickets and overs and share a live scorecard with friends - gully, box or club cricket." data-react-helmet="true" />
+    <meta name="twitter:image" content="https://www.cricket-score-counter.com/images/new_logo.png" data-react-helmet="true" />
+    <link rel="canonical" href="https://www.cricket-score-counter.com/" data-react-helmet="true" />
+    <!-- adsbygoogle.js is intentionally NOT loaded here. Loading it this
+         early (parse time, before React's own bundle has even finished
+         downloading) let Google's script win the race against React's
+         hydration pass on a real user's very first visit: once loaded, it
+         scans the DOM (via the google-adsense-account meta tag above) and
+         can mutate/replace ins.adsbygoogle nodes -- including the one
+         AdSenseBanner already rendered into the prerendered HTML -- before
+         React gets to compare that same DOM against what it expects,
+         which is exactly what was producing React hydration errors
+         #418/#423 on production page loads. It's loaded instead from a
+         useEffect in App.tsx, which by definition can only run after the
+         initial hydration commit has already succeeded. -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Cricket Score Counter",
+      "url": "https://www.cricket-score-counter.com/",
+      "description": "Free app to score your own cricket matches ball by ball. Track runs, wickets and overs and share a live scorecard with friends - gully, box or club cricket."
+    }
+    </script>
+    <link rel="apple-touch-icon" href="/images/new_logo.png" />
+    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <link rel="alternate" type="application/rss+xml" title="Cricket Score Counter" href="/feed.xml" />
+    <title>Cricket Score Counter | Free Cricket Scoring App for Local Matches</title>
+    <!-- Google AdSense ad blocking recovery (Privacy & messaging > Ad blocking
+         recovery). Shows Google's "Please allow ads" message to desktop visitors
+         who use an ad blocker. Only loaded on the live website: not in the
+         native iOS/Android app (same index.html, local origin) and not during
+         prerendering (localhost). Same script URL and googlefcPresent signal as Google's tag. -->
+    <script>
+      (function () {
+        if (!/(^|\.)cricket-score-counter\.com$/.test(location.hostname)) return;
+        var s = document.createElement("script");
+        s.async = true;
+        s.src = "https://fundingchoicesmessages.google.com/i/pub-6031242056409187?ers=1";
+        document.head.appendChild(s);
+        function signalGooglefcPresent() {
+          if (!window.frames["googlefcPresent"]) {
+            if (document.body) {
+              var iframe = document.createElement("iframe");
+              iframe.style = "width: 0; height: 0; border: none; z-index: -1000; left: -1000px; top: -1000px;";
+              iframe.style.display = "none";
+              iframe.name = "googlefcPresent";
+              document.body.appendChild(iframe);
+            } else {
+              setTimeout(signalGooglefcPresent, 0);
+            }
+          }
+        }
+        signalGooglefcPresent();
+      })();
+    </script>
+  </head>
+  <body>
+    <!-- Google Tag Manager (noscript) -->
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T4BC7NF8"
+    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+    <!-- End Google Tag Manager (noscript) -->
+    <a href="#root" class="skip-link" style="position:absolute;left:-999px;top:auto;width:1px;height:1px;overflow:hidden;z-index:100;">Skip to main content</a>
+    <noscript>
+      <div role="alert">
+        <p>
+          Cricket Score Counter is a free cricket scoring app: track runs, wickets
+          and overs ball by ball and share live scores. Enable JavaScript to use
+          the web app, or download it for
+          <a href="https://play.google.com/store/apps/details?id=com.cricketscorecounter.mobile">Android on Google Play</a>
+          or
+          <a href="https://apps.apple.com/app/cricket-score-counter/id6819157368">iPhone on the App Store</a>.
+        </p>
+        <nav aria-label="Site pages">
+          <ul>
+            <li><a href="/">Home</a></li>
+            <li><a href="/create-game">Create Game</a></li>
+            <li><a href="/join-game">Join Game</a></li>
+            <li><a href="/download-app">Download App</a></li>
+            <li><a href="/how-it-works">How It Works</a></li>
+            <li><a href="/cricket-scoring-guide">Cricket Scoring Guide</a></li>
+            <li><a href="/scorekeeping-tips">Cricket Scorekeeping Tips</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/match-history">Match History</a></li>
+            <li><a href="/app-preferences">App Preferences</a></li>
+            <li><a href="/about">About</a></li>
+            <li><a href="/support">Support</a></li>
+            <li><a href="/contact">Contact</a></li>
+            <li><a href="/privacy-policy">Privacy Policy</a></li>
+            <li><a href="/terms">Terms of Use</a></li>
+            <li><a href="/disclaimer">Disclaimer</a></li>
+          </ul>
+        </nav>
+      </div>
+    </noscript>
+    <div id="root" role="main"></div>
+    <style>
+      .skip-link:focus {
+        left: 0;
+        top: 0;
+        width: auto;
+        height: auto;
+        background: #0F2E25;
+        color: #fff;
+        padding: 8px 16px;
+        font-weight: bold;
+        text-decoration: underline;
+      }
+    </style>
+  </body>
+</html>

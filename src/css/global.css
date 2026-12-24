@@ -1,0 +1,1076 @@
+:root {
+  /* Defaults match the "pavilion" theme (utils/appPreferences.ts) so the
+     first paint, before preferences load, already looks right. */
+  --app-page-gradient: radial-gradient(120% 90% at 20% 0%, #1d4a3c 0%, #0F2E25 50%, #0A1F1A 100%);
+  --app-appbar-gradient: linear-gradient(90deg, #0A1F1A 0%, #0F2E25 55%, #1a4638 100%);
+  --app-accent-start: #2f7a62;
+  --app-accent-end: #0F2E25;
+  --app-accent-text: #1b5443;
+  --app-accent-contrast-text: #ffffff;
+  --app-font-size: 16px;
+  --app-font-scale: 1;
+  /* Text on small screens: see utils/phoneText.ts. 1 = as written. */
+  --app-text-fit: 1;
+  --app-space-scale: 1;
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Height of the native AdMob banner when shown (set by useAdMob). */
+  --app-ad-banner-height: 0px;
+  /* Space to keep clear at the bottom edge for fixed bottom bars. */
+  --app-bottom-inset: var(--app-safe-bottom, 0px);
+  /* Space to keep clear at the top edge for fixed overlays (dialogs). */
+  --app-top-inset: var(--app-safe-top, 0px);
+  /* Extra padding added above the whole app (#root), see html.ios below. */
+  --app-root-offset: 0px;
+}
+
+/*
+ * The iOS app's web view fills the whole screen but the page has no
+ * viewport-fit=cover, so env(safe-area-inset-bottom) reports 0 even though
+ * the home indicator overlaps the bottom ~34px. Reserve that space
+ * explicitly for fixed bottom bars on iOS.
+ */
+html.ios {
+  --app-bottom-inset: max(env(safe-area-inset-bottom, 0px), 34px);
+  /* The iOS app pushes everything below the status bar / Dynamic Island
+   * with a 60px #root padding. Fixed overlays (dialogs) and full-height
+   * screens must account for the same 60px. */
+  --app-top-inset: 60px;
+  --app-root-offset: 60px;
+}
+
+html[data-native-android="true"] {
+  --app-safe-top: max(28px, env(safe-area-inset-top, 0px));
+  --app-safe-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+}
+
+html.ios,
+html.ios body,
+html.ios #root {
+  background: var(--app-appbar-gradient, linear-gradient(90deg, #185a9d 0%, #43cea2 100%));
+}
+
+html.ios #root {
+  padding-top: var(--app-root-offset);
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  background-color: transparent;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html {
+  font-size: var(--app-font-size, 16px);
+}
+
+html,
+body,
+#root {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  touch-action: manipulation;
+  overflow-x: hidden;
+  font-size: calc(1rem * var(--app-text-fit, 1));
+  -webkit-overflow-scrolling: touch;
+  background-color: #0f3a2e;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+* {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--app-accent-end, #185a9d) 70%, #ffffff 30%)
+    color-mix(in srgb, var(--app-accent-start, #43cea2) 12%, transparent 88%);
+}
+
+img,
+svg,
+canvas,
+video {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--app-accent-start, #43cea2) 10%, transparent 90%);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--app-accent-start, #43cea2) 80%, #ffffff 20%),
+    color-mix(in srgb, var(--app-accent-end, #185a9d) 80%, #ffffff 20%)
+  );
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--app-accent-start, #43cea2) 20%, transparent 80%);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--app-accent-start, #43cea2) 90%, #ffffff 10%),
+    color-mix(in srgb, var(--app-accent-end, #185a9d) 90%, #ffffff 10%)
+  );
+}
+
+body,
+#root,
+.app-scrollable,
+.MuiDialogContent-root,
+.MuiDialog-paper,
+.MuiPopover-paper,
+.MuiMenu-paper,
+.MuiTableContainer-root {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+@media (max-width: 900px) {
+  .home-content-card,
+  .home-content-mini {
+    backdrop-filter: none;
+  }
+  html,
+  body,
+  #root {
+    scroll-behavior: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .home-content-card,
+  .home-content-mini {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  }
+  .home-content-card:hover,
+  .home-content-mini:hover {
+    transform: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .app-home-shell {
+    background: var(--app-page-gradient, linear-gradient(135deg, #43cea2 0%, #185a9d 100%)) !important;
+  }
+  .app-home-shell::before,
+  .app-home-shell::after {
+    display: none !important;
+  }
+}
+
+@keyframes homePulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.22;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.34;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.22;
+  }
+}
+
+@keyframes homeFloat {
+  0% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+  100% {
+    transform: translateY(0px);
+  }
+}
+
+@keyframes homeShine {
+  0% {
+    transform: translateX(-120%);
+  }
+  45% {
+    transform: translateX(120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@keyframes homePing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 77, 79, 0.8);
+  }
+  70% {
+    box-shadow: 0 0 0 9px rgba(255, 77, 79, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 77, 79, 0);
+  }
+}
+
+@keyframes homePingGreen {
+  0% {
+    box-shadow: 0 0 0 0 rgba(67, 206, 162, 0.8);
+  }
+  70% {
+    box-shadow: 0 0 0 9px rgba(67, 206, 162, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(67, 206, 162, 0);
+  }
+}
+
+@keyframes homeTicker {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes homeTickerCentered {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+@keyframes homeRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes homeGradientShift {
+  0% {
+    transform: rotate(0deg) scale(1.02);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.08);
+  }
+  100% {
+    transform: rotate(360deg) scale(1.02);
+  }
+}
+
+@keyframes homeDrift {
+  0% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(10px, 6px);
+  }
+  100% {
+    transform: translate(20px, 12px);
+  }
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* ---- App loading indicator (AppLoader.tsx) ----
+ * Only `transform`/`opacity` are animated so the ring runs on the
+ * compositor and keeps spinning in iOS WKWebView even while the JS thread
+ * is busy loading a route or match data. translateZ(0) forces its own layer
+ * in WebKit. */
+@keyframes appLoaderSpin {
+  from { transform: translateZ(0) rotate(0deg); }
+  to { transform: translateZ(0) rotate(360deg); }
+}
+
+@keyframes appLoaderPulse {
+  from { transform: translateZ(0) scale(0.94); opacity: 0.85; }
+  to { transform: translateZ(0) scale(1.04); opacity: 1; }
+}
+
+.app-loader-ring {
+  -webkit-animation: appLoaderSpin 0.9s linear infinite;
+  animation: appLoaderSpin 0.9s linear infinite;
+  will-change: transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.app-loader-logo {
+  -webkit-animation: appLoaderPulse 0.9s ease-in-out infinite alternate;
+  animation: appLoaderPulse 0.9s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+/* A loading indicator must still show progress with Reduce Motion on:
+ * keep a slow spin, drop the pulse. */
+html[data-reduced-motion="true"] .app-loader-ring {
+  -webkit-animation: appLoaderSpin 1.8s linear infinite !important;
+  animation: appLoaderSpin 1.8s linear infinite !important;
+}
+
+/* MUI <CircularProgress> spinners (tournament pages, buttons, etc.).
+ * MUI animates them with its own emotion keyframes, which were frozen in
+ * the iOS app (and are switched off entirely by Reduce Motion), leaving a
+ * static arc on screen. Drive the rotation with the same compositor-only
+ * keyframe as the main loader instead, and keep the arc a fixed length so
+ * nothing depends on the SVG stroke animation. */
+.MuiCircularProgress-indeterminate {
+  -webkit-animation: appLoaderSpin 0.9s linear infinite !important;
+  animation: appLoaderSpin 0.9s linear infinite !important;
+  will-change: transform;
+}
+
+.MuiCircularProgress-indeterminate .MuiCircularProgress-circle {
+  -webkit-animation: none !important;
+  animation: none !important;
+  stroke-dasharray: 80px, 200px !important;
+  stroke-dashoffset: 0 !important;
+}
+
+html[data-reduced-motion="true"] .MuiCircularProgress-indeterminate {
+  -webkit-animation: appLoaderSpin 1.6s linear infinite !important;
+  animation: appLoaderSpin 1.6s linear infinite !important;
+}
+
+html[data-compact-mode="true"] .MuiButton-root {
+  min-height: 34px !important;
+}
+
+html[data-compact-mode="true"] {
+  --app-space-scale: 0.94;
+}
+
+html[data-compact-mode="true"] .MuiToolbar-root {
+  min-height: 56px !important;
+}
+
+html[data-compact-mode="true"] .MuiDialogContent-root {
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+}
+
+html[data-compact-mode="true"] .MuiDialogActions-root {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+}
+
+html[data-compact-mode="true"] .MuiMenuItem-root {
+  min-height: 36px !important;
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+
+html[data-compact-mode="true"] .MuiChip-root {
+  --app-chip-height: 24px;
+  height: auto !important;
+}
+
+html[data-compact-mode="true"] .app-home-shell {
+  padding-top: clamp(32px, calc(40px * var(--app-space-scale, 1)), 40px) !important;
+  padding-bottom: clamp(32px, calc(40px * var(--app-space-scale, 1)), 40px) !important;
+}
+
+html[data-compact-mode="true"] .app-score-shell {
+  margin-top: calc(9px * var(--app-space-scale, 1)) !important;
+  padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+html[data-compact-mode="true"] .app-score-block {
+  margin-bottom: calc(6px * var(--app-space-scale, 1)) !important;
+}
+
+html[data-compact-mode="true"] .app-recent-events-block {
+  margin-bottom: calc(12px * var(--app-space-scale, 1)) !important;
+}
+
+html[data-compact-mode="true"] .app-keypad-dock {
+  bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
+}
+
+html[data-compact-mode="true"] .app-scoring-keypad {
+  min-height: 150px !important;
+}
+
+html[data-compact-mode="true"] .app-view-score-sticky {
+  padding-top: calc(8px * var(--app-space-scale, 1)) !important;
+  padding-bottom: calc(8px * var(--app-space-scale, 1)) !important;
+}
+
+html[data-compact-mode="true"] .app-view-main-content {
+  padding-left: calc(10px * var(--app-space-scale, 1)) !important;
+  padding-right: calc(10px * var(--app-space-scale, 1)) !important;
+}
+
+html[data-compact-mode="true"] .app-view-result-banner-wrap {
+  margin-bottom: calc(10px * var(--app-space-scale, 1)) !important;
+}
+
+html[data-compact-mode="true"] .app-saved-match-shell {
+  padding-bottom: calc(14px * var(--app-space-scale, 1)) !important;
+}
+
+html[data-compact-mode="true"] .app-saved-match-container {
+  margin-top: calc(10px * var(--app-space-scale, 1)) !important;
+}
+
+html[data-compact-mode="true"] .app-footer {
+  padding-top: calc(10px * var(--app-space-scale, 1)) !important;
+  padding-bottom: calc(1px * var(--app-space-scale, 1)) !important;
+}
+
+html[data-app-font-size="small"] {
+  --app-font-scale: 0.92;
+}
+
+html[data-app-font-size="medium"] {
+  --app-font-scale: 1;
+}
+
+html[data-app-font-size="large"] {
+  --app-font-scale: 1.1;
+}
+
+
+/* Every MUI dialog stays inside the visible area: below the status bar /
+ * iOS Dynamic Island and above the home indicator and the native AdMob
+ * banner. On the website these resolve to the plain 12px gap. */
+.MuiDialog-container {
+  box-sizing: border-box;
+  padding-top: max(12px, var(--app-top-inset, 0px)) !important;
+  padding-bottom: max(
+    12px,
+    calc(
+      var(--app-ad-banner-height, 0px) +
+        var(--app-dialog-bottom-inset, var(--app-safe-bottom, 0px))
+    )
+  ) !important;
+}
+
+.MuiDialog-paperFullScreen {
+  width: 100% !important;
+  max-width: none !important;
+  padding-top: var(--app-safe-top, 0px) !important;
+  padding-bottom: var(--app-safe-bottom, 0px) !important;
+}
+
+/* Default dialog text colour. :where() keeps this at zero specificity so
+ * any colour a component sets itself (for example white text on a dark
+ * dialog header) still wins. */
+:where(.MuiDialog-paper) :where(.MuiDialogTitle-root) {
+  color: var(--app-accent-text, #185a9d);
+}
+
+
+/* Dialog body text colour. Set on the content area and INHERITED, not set
+ * on every Typography: a rule on the text element itself (even at zero
+ * specificity) beats a colour inherited from a parent, so any white text on
+ * a dark card inside a dialog (e.g. the Match Centre "MVP so far" card)
+ * turned dark-on-dark and disappeared. Inherited, a card's own
+ * `color: #fff` now reaches its text. */
+:where(.MuiDialog-paper) :where(.MuiDialogContent-root) {
+  color: var(--app-accent-text, #185a9d);
+}
+
+/* MUI gives these their own grey, so they still need the colour directly. */
+:where(.MuiDialog-paper) :where(.MuiDialogContentText-root) {
+  color: var(--app-accent-text, #185a9d);
+}
+
+
+.MuiInputBase-input {
+  font-size: calc(0.95rem * var(--app-font-scale, 1));
+}
+
+.MuiButton-root,
+.MuiSelect-select,
+.MuiMenuItem-root,
+.MuiFormControlLabel-label,
+.MuiChip-label,
+.MuiListItemText-primary {
+  font-size: calc(0.95rem * var(--app-font-scale, 1) * var(--app-text-fit, 1));
+}
+
+/* Small screens: all text a little smaller, so it fits its chip or button. */
+@media (max-width: 599.95px) {
+  html:not([data-fixed-text]) {
+    --app-text-fit: 0.92;
+  }
+
+  /* A chip's text has the size its chip asks for. The rule above made it
+   * 15px in every chip, too big for the small ones. */
+  .MuiChip-label {
+    font-size: inherit;
+  }
+}
+
+@media (max-width: 359.95px) {
+  html:not([data-fixed-text]) {
+    --app-text-fit: 0.88;
+  }
+}
+
+@keyframes homeFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes homeGlowPulse {
+  0% {
+    box-shadow: 0 10px 30px rgba(8, 26, 56, 0.18);
+  }
+  100% {
+    box-shadow: 0 16px 38px rgba(8, 26, 56, 0.26);
+  }
+}
+
+.home-content-card {
+  position: relative;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.08) 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 12px 30px rgba(8, 26, 56, 0.18);
+  backdrop-filter: blur(12px);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  animation: homeFadeUp 0.7s ease both;
+}
+
+.home-content-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow: 0 20px 40px rgba(8, 26, 56, 0.28);
+}
+
+.home-content-mini {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.12) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 10px 22px rgba(8, 26, 56, 0.2);
+  backdrop-filter: blur(12px);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.home-content-mini:hover {
+  transform: translateY(-4px) scale(1.015);
+  border-color: rgba(255, 255, 255, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 18px 32px rgba(8, 26, 56, 0.28);
+}
+
+.home-content-mini::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at top left, rgba(255, 255, 255, 0.35), transparent 60%),
+    radial-gradient(circle at bottom right, rgba(67, 206, 162, 0.18), transparent 55%);
+  opacity: 0.7;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.home-content-mini:hover::after {
+  opacity: 1;
+}
+
+.home-stagger-1 { animation-delay: 0.05s; }
+.home-stagger-2 { animation-delay: 0.12s; }
+.home-stagger-3 { animation-delay: 0.19s; }
+.home-stagger-4 { animation-delay: 0.26s; }
+
+/* When AdSense has no ad to show it marks the slot "unfilled" but keeps its
+ * height, leaving a blank gap. Collapse it instead ("unfilled" or
+ * "unfill-optimized"). */
+ins.adsbygoogle[data-ad-status^="unfill"] {
+  display: none !important;
+}
+
+html.ios,
+html[data-native-android="true"] {
+  --app-dialog-bottom-inset: var(--app-bottom-inset, 0px);
+}
+
+/* Bottom toasts sit above the native AdMob banner (0px when none) and the
+ * home indicator, instead of being drawn behind the ad. */
+.MuiSnackbar-anchorOriginBottomCenter,
+.MuiSnackbar-anchorOriginBottomLeft,
+.MuiSnackbar-anchorOriginBottomRight {
+  bottom: calc(
+    max(8px, var(--app-bottom-inset, 0px)) + var(--app-ad-banner-height, 0px) + 8px
+  ) !important;
+}
+
+/* Toasts: below the status bar / Dynamic Island in the native apps, with a
+ * small gap on the website, and full-width-ish on phones. */
+.MuiSnackbar-anchorOriginTopCenter {
+  top: calc(var(--app-top-inset, 0px) + 12px) !important;
+  z-index: 2000 !important;
+}
+
+@media (max-width: 599.95px) {
+  .MuiSnackbar-anchorOriginTopCenter {
+    left: 12px !important;
+    right: 12px !important;
+  }
+}
+
+/* Phones: MUI's default 32px dialog margin wastes a sixth of a 375px screen
+ * and squeezes tables and forms. Use a 10px gutter instead so every
+ * (non-fullscreen) dialog gets close to the full width. */
+@media (max-width: 599.95px) {
+  .MuiDialog-paper:not(.MuiDialog-paperFullScreen) {
+    margin-left: 10px !important;
+    margin-right: 10px !important;
+    max-width: calc(100% - 20px) !important;
+  }
+  .MuiDialog-paperFullWidth:not(.MuiDialog-paperFullScreen) {
+    width: calc(100% - 20px) !important;
+  }
+}
+
+/* ---- Web ads: never cover content ------------------------------------ */
+/* Set by useAdSenseAnchorInset when Google injects an anchor ad, so the
+ * page reserves room for it instead of hiding content underneath. */
+:root {
+  --web-anchor-ad-bottom: 0px;
+  --web-anchor-ad-top: 0px;
+}
+
+body {
+  padding-bottom: var(--web-anchor-ad-bottom, 0px);
+}
+
+/* Fixed bottom UI on the website should also clear an anchor ad. */
+html:not(.ios):not([data-native-android="true"]) {
+  --app-bottom-inset: calc(var(--app-safe-bottom, 0px) + var(--web-anchor-ad-bottom, 0px));
+}
+
+/* Google renders a fixed-width creative inside our full-width slot and
+ * pins it to the left edge. Center whatever it injects. */
+ins.adsbygoogle.adsense-centered {
+  text-align: center;
+}
+ins.adsbygoogle.adsense-centered > div,
+ins.adsbygoogle.adsense-centered iframe {
+  margin-left: auto !important;
+  margin-right: auto !important;
+  max-width: 100%;
+}
+
+/* In-content banner (AdSenseBanner): a fixed 250px box reserved from the
+ * first paint, so filling the ad never shifts the page (CLS). Google sizes
+ * the creative to fit this box because the unit has no data-ad-format.
+ * !important because AdSense sets inline heights on the slot while loading. */
+ins.adsbygoogle.adsense-fixed-slot {
+  height: 250px !important;
+  max-height: 250px !important;
+  overflow: hidden;
+}
+
+/* Match setup dialog (TeamNameModal): pavilion green and chalk instead of
+ * the generic dialog gradient above. */
+.MuiDialog-paper.match-setup-paper {
+  border: 0 !important;
+  background: #f7f5ee !important;
+  box-shadow: 0 24px 60px rgba(10, 31, 26, 0.28) !important;
+}
+
+
+.MuiDialog-paper.match-setup-paper .MuiOutlinedInput-notchedOutline {
+  border-color: transparent !important;
+}
+
+.MuiDialog-paper.match-setup-paper .MuiInputBase-root:hover .MuiOutlinedInput-notchedOutline {
+  border-color: rgba(15, 46, 37, 0.18) !important;
+}
+
+.MuiDialog-paper.match-setup-paper .MuiInputBase-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: #0f2e25 !important;
+}
+
+.MuiDialog-paper.match-setup-paper .MuiButton-contained.match-setup-start {
+  background: linear-gradient(180deg, #f1d68a 0%, #d9b45a 100%) !important;
+  color: #0f2e25 !important;
+}
+
+.MuiDialog-paper.match-setup-paper .MuiButton-contained.match-setup-start:hover {
+  background: linear-gradient(180deg, #d9b45a 0%, #c49f45 100%) !important;
+}
+
+.MuiDialog-paper.match-setup-paper .MuiButton-contained.match-setup-next {
+  background: #0f2e25 !important;
+  color: #fff !important;
+}
+
+/* Profile menu in the app bar (AppBar.tsx). */
+.MuiMenu-paper.app-profile-menu {
+  border: 0 !important;
+  background: #f7f5ee !important;
+  box-shadow: 0 18px 48px rgba(10, 31, 26, 0.3) !important;
+}
+
+/* ==========================================================================
+ * Modal design system (Pavilion): every MUI dialog gets the same chalk
+ * surface, a dark green title band with a gold rule, and green controls,
+ * so all popups match the match setup dialog without per-file styling.
+ * ========================================================================== */
+.MuiDialog-paper {
+  border: 0 !important;
+  border-radius: 20px !important;
+  padding: 0 !important;
+  background: #f7f5ee !important;
+  box-shadow: 0 24px 60px rgba(10, 31, 26, 0.32) !important;
+  color: #1d2b26;
+}
+
+.MuiDialog-paperFullScreen {
+  border-radius: 0 !important;
+}
+
+.MuiDialog-paper > .MuiDialogTitle-root {
+  position: relative;
+  margin: 0 !important;
+  padding: 16px 20px 14px !important;
+  background: radial-gradient(120% 160% at 0% 0%, #1a4638 0%, #0f2e25 55%, #0a1f1a 100%) !important;
+  border-bottom: 3px solid #d9b45a;
+  color: #fff !important;
+  font-weight: 900 !important;
+  font-size: calc(18px * var(--app-font-scale, 1) * var(--app-text-fit, 1)) !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
+}
+
+.MuiDialog-paper > .MuiDialogTitle-root:has(.MuiIconButton-root) {
+  padding-right: 60px !important;
+}
+
+/* Text inside the band is chalk; mark an element .modal-keep-color to keep
+ * its own colour (badges, pills). */
+.MuiDialog-paper > .MuiDialogTitle-root *:not(.modal-keep-color):not(.modal-keep-color *) {
+  color: inherit !important;
+  letter-spacing: 0 !important;
+}
+
+.MuiDialog-paper > .MuiDialogTitle-root svg:not(.modal-keep-color *) {
+  color: #f1d68a !important;
+}
+
+.MuiDialog-paper > .MuiDialogTitle-root .modal-subtitle {
+  display: block;
+  margin-top: 3px;
+  color: rgba(237, 233, 220, 0.72) !important;
+  font-weight: 600 !important;
+  font-size: calc(13px * var(--app-font-scale, 1) * var(--app-text-fit, 1)) !important;
+}
+
+.MuiDialog-paper > .MuiDialogTitle-root .MuiIconButton-root:not(.modal-keep-color) {
+  color: #fff !important;
+  background: rgba(237, 233, 220, 0.1) !important;
+  border: 1px solid rgba(237, 233, 220, 0.22);
+  width: 36px;
+  height: 36px;
+}
+
+.MuiDialog-paper > .MuiDialogTitle-root .MuiIconButton-root:not(.modal-keep-color) svg {
+  color: #fff !important;
+}
+
+/* Light pills or boxes some older titles drew would show chalk text on a
+ * light background inside the band, so they go flat. */
+.MuiDialog-paper > .MuiDialogTitle-root *:not(.modal-keep-color):not(.modal-keep-color *):not(.MuiIconButton-root):not(.MuiIconButton-root *) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Close buttons placed straight on the paper's top corner sit over the
+ * title band, so they get the same chalk style as buttons in the band. */
+.MuiDialog-paper > .MuiIconButton-root {
+  z-index: 2;
+  color: #fff !important;
+  background: rgba(237, 233, 220, 0.1) !important;
+  border: 1px solid rgba(237, 233, 220, 0.22);
+}
+
+.MuiDialog-paper > .MuiDialogTitle-root + .MuiDialogContent-root {
+  padding-top: 16px !important;
+}
+
+.MuiDialog-paper > .MuiDialogActions-root {
+  padding: 12px 20px 16px !important;
+  gap: 8px;
+  border-top: 1px solid rgba(15, 46, 37, 0.1);
+  background: #fff;
+}
+
+.MuiDialog-paper > .MuiDialogActions-root > :not(style) ~ :not(style) {
+  margin-left: 0 !important;
+}
+
+.MuiDialog-paper .MuiOutlinedInput-root {
+  background: #fff;
+}
+
+.MuiDialog-paper .MuiOutlinedInput-notchedOutline {
+  border-color: rgba(15, 46, 37, 0.22) !important;
+}
+
+.MuiDialog-paper .MuiInputBase-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: #0f2e25 !important;
+}
+
+.MuiDialog-paper .MuiButton-contained {
+  background: linear-gradient(180deg, #1f5443 0%, #0f2e25 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 12px rgba(15, 46, 37, 0.22) !important;
+  text-transform: none;
+}
+
+.MuiDialog-paper .MuiButton-contained:hover {
+  background: linear-gradient(180deg, #24604d 0%, #0a1f1a 100%) !important;
+}
+
+/* Not ready yet: a flat muted green with solid white text. No fading, which
+ * made the label unreadable (gold buttons also kept their dark text here). */
+.MuiDialog-paper .MuiButton-contained.Mui-disabled {
+  background: #6b8279 !important;
+  border-color: transparent !important;
+  color: #fff !important;
+  opacity: 1 !important;
+  filter: none !important;
+  box-shadow: none !important;
+}
+
+.MuiDialog-paper .MuiButton-contained.Mui-disabled .MuiSvgIcon-root {
+  color: #fff !important;
+}
+
+.MuiMenu-paper,
+.MuiPopover-paper {
+  border: 0 !important;
+  border-radius: 14px;
+  background: #f7f5ee !important;
+  box-shadow: 0 18px 48px rgba(10, 31, 26, 0.3) !important;
+}
+
+/* ==========================================================================
+ * App frame on phones: a menu at the bottom (BottomTabBar), a header that
+ * stays, pages from edge to edge, and pop-ups that slide up from the bottom.
+ * Screens from 600px wide keep the website layout.
+ * ========================================================================== */
+:root {
+  /* Everything the bottom menu covers, down to the edge of the screen. */
+  --app-tabbar-space: 0px;
+  --app-header-height: 65px;
+}
+
+.app-tabbar {
+  display: none;
+}
+
+@media (max-width: 599.95px) {
+  html[data-tabbar="on"] {
+    /* The gap above a native ad banner keeps taps on the menu off the ad. */
+    --app-tabbar-space: calc(
+      58px + var(--app-bottom-inset, 0px) + var(--app-ad-banner-height, 0px) + min(var(--app-ad-banner-height, 0px), 8px)
+    );
+  }
+
+  .app-tabbar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    /* Above the header and a page's own bottom bar, below menus and pop-ups. */
+    z-index: 1250;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    height: var(--app-tabbar-space);
+    padding: 0 4px calc(var(--app-tabbar-space) - 58px);
+    background: linear-gradient(180deg, #14382e 0%, #0a1f1a 58px);
+    border-top: 1px solid rgba(217, 180, 90, 0.45);
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.25);
+  }
+
+  :root {
+    --app-card-surface: #fff;
+    --app-panel-surface: #eff5f2;
+    --app-tile-surface: #f3f7f5;
+  }
+
+  /* The page's back button and title, in the header. Until the page has
+   * started, its title waits unseen, so nothing jumps. */
+  main :not(.app-header-title) > .page-title-bar {
+    display: none;
+  }
+
+  .app-header-title {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .app-header-title .page-title-bar {
+    margin: 0 !important;
+  }
+
+  .app-header-title .page-title-bar > :last-child {
+    color: #fff !important;
+    font-size: calc(clamp(15.5px, 4.8vw, 18.5px) * var(--app-font-scale, 1) * var(--app-text-fit, 1)) !important;
+    line-height: 1.15 !important;
+    font-style: normal !important;
+    text-shadow: none !important;
+  }
+
+  .app-header:has(.app-header-title .page-title-bar) .app-header-logo {
+    display: none;
+  }
+
+  /* Next to a title there is room for the icon only. */
+  .app-header:has(.app-header-title .page-title-bar) .app-header-get-app {
+    min-width: 40px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 0 !important;
+  }
+
+  .app-header:has(.app-header-title .page-title-bar) .app-header-get-app .MuiButton-startIcon {
+    margin: 0;
+  }
+
+  .app-header:has(.app-header-title .page-title-bar) .app-header-get-app svg {
+    font-size: 20px;
+  }
+
+  /* The bottom menu has Home. */
+  html[data-tabbar="on"] .app-header-home {
+    display: none;
+  }
+
+  /* The header stays while the page scrolls; in the iOS app it also covers
+   * the strip behind the clock. */
+  /* Its own wrapper is only as tall as the header, so it could not stay. */
+  :has(> .app-header) {
+    display: contents;
+  }
+
+  .app-header.MuiAppBar-root {
+    position: sticky;
+    top: var(--app-root-offset, 0px);
+    z-index: 1100;
+    box-shadow: 0 calc(-1 * var(--app-root-offset, 0px)) 0 0 #0a1f1a, 0 4px 16px rgba(10, 31, 26, 0.25) !important;
+  }
+
+  /* The tournament's tabs stay under the header down the whole page, also over
+   * the sections that come after the box they are in. */
+  main :has(> .tournament-tabs),
+  main :has(> * > .tournament-tabs) {
+    display: contents;
+  }
+
+  /* Pages drawn as one big card on a dark background: from edge to edge. */
+  main .MuiPaper-root:has(> .page-title-bar, > .page-title-mark) {
+    width: 100vw;
+    max-width: none;
+    margin: -16px calc(50% - 50vw) 0 !important;
+    min-height: calc(100dvh - var(--app-header-height) - var(--app-root-offset, 0px));
+    box-sizing: border-box;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #f5f9f7 !important;
+  }
+
+  .MuiSnackbar-anchorOriginBottomCenter,
+  .MuiSnackbar-anchorOriginBottomLeft,
+  .MuiSnackbar-anchorOriginBottomRight {
+    bottom: max(
+      calc(var(--app-tabbar-space, 0px) + 10px),
+      calc(max(8px, var(--app-bottom-inset, 0px)) + var(--app-ad-banner-height, 0px) + 8px)
+    ) !important;
+  }
+
+  /* Pop-ups as sheets. Not while scoring: there a pop-up's button would open
+   * right under the thumb that just tapped the keypad. */
+  html[data-sheets="on"] .MuiDialog-container:not(:has(> .MuiDialog-paperFullScreen)) {
+    align-items: flex-end;
+    padding-bottom: 0 !important;
+  }
+
+  html[data-sheets="on"] .MuiDialog-container > .MuiDialog-paper:not(.MuiDialog-paperFullScreen) {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    max-height: calc(100% - 28px) !important;
+    border-radius: 22px 22px 0 0 !important;
+    padding-bottom: calc(var(--app-bottom-inset, 0px) + var(--app-ad-banner-height, 0px)) !important;
+    animation: app-sheet-up 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+@keyframes app-sheet-up {
+  from {
+    transform: translateY(60px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-sheets="on"] .MuiDialog-paper {
+    animation: none !important;
+  }
+}
+
+/* Taps feel like an app's: no grey flash over the whole button or link. */
+a,
+button,
+[role="button"],
+[role="tab"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}

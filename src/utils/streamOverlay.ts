@@ -1,0 +1,106 @@
+// Shared between the stream overlay page and its editor (kept separate so
+// the share sheet does not pull the overlay page into its bundle).
+
+export type OverlayOptions = {
+  x: number | null;
+  y: number | null;
+  preview: boolean;
+  top: boolean;
+  /** Theme id, "#rrggbb", or "" to follow the scorer's choice (overlayThemes.ts). */
+  theme: string;
+  scale: number;
+  bg: string;
+  players: boolean;
+  balls: boolean;
+  /** Automatic cards (match starting / innings break / result). */
+  cards: boolean;
+  /** Animations and player moments (FOUR / SIX / WICKET, milestones, new batter...). */
+  anim: boolean;
+  /** The tournament's sponsor logos next to the bar and on the automatic cards. */
+  sponsors: boolean;
+  layout: "wide" | "stacked" | "auto";
+};
+
+export const OVERLAY_PREVIEW_MESSAGE = "csc-overlay-settings";
+export const OVERLAY_PREVIEW_READY = "csc-overlay-ready";
+
+/** Cards the scorer can put on the stream overlay and TV view ("hide" goes back to the bar). */
+export type OverlaySceneKind = "summary" | "batting" | "bowling" | "partnership" | "next" | "fixtures" | "player" | "squads" | "squad" | "compare" | "hide"
+  // Match analysis
+  | "fow" | "overs" | "manhattan" | "worm" | "runrate" | "wagon" | "teams" | "equation" | "mvp"
+  // Tournament, and a free message
+  | "points" | "topRuns" | "topWickets" | "topSixes" | "toss" | "sponsors" | "message";
+
+/** "player" card: whose profile and stats to show. */
+export type OverlayPlayerPick = { name: string; team: string };
+
+export type OverlayNextMatch = { team1: string; team2: string; info: string };
+
+/** OVERLAY_SCENE from the live server. */
+export type OverlayScenePayload = {
+  gameId?: string;
+  id?: string;
+  kind?: OverlaySceneKind;
+  remainingMs?: number;
+  next?: OverlayNextMatch;
+  player?: OverlayPlayerPick;
+  /** Whose squad or card. For partnerships, wickets, overs and the wagon wheel:
+   *  the side batting. Default: the innings being played. */
+  team?: string;
+  /** "compare": the two players. */
+  players?: OverlayPlayerPick[];
+  message?: OverlayMessage;
+};
+
+/** "message" card, e.g. "Drinks break". */
+export type OverlayMessage = { title: string; detail: string };
+
+type OverlayLeader = { name: string; team: string; value: number; detail: string };
+/** GET /api/v1/live/:code/tournament-stats */
+export type OverlayTournamentStats = {
+  /** `group`: missing from older servers, "" without groups. */
+  /** Test matches: `netRunRate` is runs per wicket. Missing on older servers. */
+  test?: boolean;
+  points: { team: string; group?: string; logoUrl: string; played: number; won: number; lost: number; tied: number; points: number; netRunRate: number }[];
+  topRuns: OverlayLeader[];
+  topWickets: OverlayLeader[];
+  topSixes: OverlayLeader[];
+  toss: { winner: string; decision: "bat" | "bowl" } | null;
+};
+
+/** What a card needs besides its kind (OVERLAY_SCENE_SET). */
+export type OverlaySceneExtra = Pick<OverlayScenePayload, "next" | "player" | "team" | "players" | "message">;
+
+/**
+ * ?bg= for the overlay page. Transparent by default (drawn over the video);
+ * a named colour or any hex colour paints a solid background, for apps that
+ * can't do transparency (chroma key) or for showing the score on its own
+ * (a TV, a projector, a screen share) without a video behind it.
+ */
+export const OVERLAY_BACKGROUNDS: { name: string; label: string; color: string }[] = [
+  { name: "green", label: "Green screen", color: "#00b140" },
+  { name: "blue", label: "Blue screen", color: "#0047bb" },
+  { name: "black", label: "Black", color: "#000000" },
+  { name: "pitch", label: "Pitch green", color: "#0f2e25" },
+  { name: "navy", label: "Navy", color: "#0c2340" },
+  { name: "white", label: "White", color: "#ffffff" },
+];
+
+/** URL value (name, "1e3a5f", "#1e3a5f" or "fff") → CSS colour, or "transparent". */
+export const parseOverlayBg = (value: string | null | undefined): string => {
+  const raw = (value ?? "").trim().toLowerCase();
+  if (!raw) return "transparent";
+  const named = OVERLAY_BACKGROUNDS.find((b) => b.name === raw);
+  if (named) return named.color;
+  const hex = raw.replace(/^#/, "");
+  if (/^[0-9a-f]{6}$/.test(hex)) return `#${hex}`;
+  if (/^[0-9a-f]{3}$/.test(hex)) return `#${hex.split("").map((c) => c + c).join("")}`;
+  return "transparent";
+};
+
+/** CSS colour → the shortest ?bg= value ("" for transparent). */
+export const overlayBgParam = (color: string): string => {
+  const c = parseOverlayBg(color);
+  if (c === "transparent") return "";
+  return OVERLAY_BACKGROUNDS.find((b) => b.color === c)?.name ?? c.slice(1);
+};

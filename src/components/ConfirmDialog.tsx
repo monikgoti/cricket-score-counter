@@ -1,0 +1,129 @@
+
+import React from "react";
+import Dialog from "@mui/material/Dialog";
+import DialogTitle from "@mui/material/DialogTitle";
+import DialogContent from "@mui/material/DialogContent";
+import DialogActions from "@mui/material/DialogActions";
+import Button from "@mui/material/Button";
+import { useTranslation } from "react-i18next";
+
+interface ConfirmDialogProps {
+  open: boolean;
+  title?: string;
+  content?: string;
+  onClose: () => void;
+  onConfirm: () => void;
+  confirmText?: string;
+  cancelText?: string;
+}
+
+const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
+  open,
+  title = "Are you sure?",
+  content = "This action cannot be undone.",
+  onClose,
+  onConfirm,
+  confirmText = "Yes",
+  cancelText = "Cancel",
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Dialog
+      open={open}
+      disableScrollLock
+      onClose={onClose}
+      fullWidth
+      maxWidth="xs"
+      PaperProps={{
+        sx: {
+          borderRadius: 4,
+          background: 'linear-gradient(135deg, #f8fffc 0%, #e0eafc 100%)',
+          boxShadow: '0 8px 32px 0 rgba(31, 38, 135, 0.18)',
+          p: { xs: 1, sm: 2 },
+          maxWidth: '94vw',
+          width: { xs: "94vw", md:'50vw', sm: '94vw' },
+          m: { xs: "8px", sm: 2 },
+          minWidth: { xs: "auto", sm: 340 },
+        },
+      }}
+    >
+      <DialogTitle
+        sx={{
+          fontWeight: 900,
+          color: 'var(--app-accent-text, #185a9d)',
+          fontSize: "calc(22px * var(--app-font-scale, 1))",
+          letterSpacing: 1,
+          textAlign: 'center',
+          py: { xs: 1, sm: 1.5 },
+          pb: { xs: 0.25, sm: 0.5 },
+        }}
+      >
+        {t(title)}
+      </DialogTitle>
+      <DialogContent
+        sx={{
+          color: 'var(--app-accent-text, #185a9d)',
+          fontWeight: 600,
+          fontSize: "calc(16px * var(--app-font-scale, 1))",
+          textAlign: 'center',
+          py: { xs: 0.5, sm: 2 },
+          px: { xs: 1.5, sm: 3 },
+        }}
+      >
+        {t(content)}
+      </DialogContent>
+      <DialogActions
+        sx={{
+          justifyContent: 'center',
+          pb: { xs: 0.5, sm: 1 },
+          pt: { xs: 1.25, sm: 1.5 },
+        }}
+      >
+        <Button
+          data-ga-click="dialog_cancel"
+          onClick={onClose}
+          color="inherit"
+          sx={{
+            borderRadius: 3,
+            px: 3,
+            fontWeight: 700,
+            color: 'var(--app-accent-text, #185a9d)',
+            border: '1.5px solid var(--app-accent-text, #185a9d)',
+            background: 'rgba(24,90,157,0.06)',
+            mr: 1.5,
+            boxShadow: 'none',
+            ':hover': {
+              background: 'rgba(24,90,157,0.13)',
+              color: 'var(--app-accent-text, #185a9d)',
+              border: '1.5px solid var(--app-accent-text, #185a9d)',
+            },
+          }}
+        >
+          {t(cancelText)}
+        </Button>
+        <Button
+          data-ga-click="dialog_confirm"
+          onClick={onConfirm}
+          color="error"
+          variant="contained"
+          sx={{
+            borderRadius: 3,
+            px: 3,
+            fontWeight: 700,
+            background: 'linear-gradient(90deg, var(--app-accent-start, #43cea2) 0%, var(--app-accent-end, #185a9d) 100%)',
+            color: '#fff',
+            boxShadow: 'none',
+            ':hover': {
+              background: 'linear-gradient(90deg, var(--app-accent-end, #185a9d) 0%, var(--app-accent-start, #43cea2) 100%)',
+              color: '#fff',
+            },
+          }}
+        >
+          {confirmText}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
+export default ConfirmDialog;

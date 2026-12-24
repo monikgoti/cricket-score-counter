@@ -1,0 +1,1144 @@
+import React, { useState } from "react";
+import {
+  Box,
+  Button,
+  Divider,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Paper,
+  Tab,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { useTranslation } from "react-i18next";
+import InningsPartnerships from "./InningsPartnerships";
+import { scoreDetailSx, scoreNameSx, scoreTableSx } from "./scorecard/scoreTableSx";
+import {
+  getBallsPerOver,
+  PlayerBattingStats,
+  BallEvent,
+  MatchLengthMode,
+  PlayerBowlingStats,
+  PlayerRosterByTeam,
+  PlayerScorecard,
+} from "../types/cricket";
+import { statCardBackground, statPanelBackground, statTileBackground } from "../utils/cardSurface";
+import SlideTabs from "./ui/SlideTabs";
+
+interface PlayerScorecardPanelProps {
+  teams: string[];
+  targetScore: number;
+  /** Names of the two tabs; default "1st Inning" and "2nd Inning". */
+  inningNames?: string[];
+  /** Rain: "Revised target 120 from 12 overs (DLS method)". */
+  targetNote?: string;
+  matchLengthMode?: MatchLengthMode;
+  playerRosterByTeam: PlayerRosterByTeam;
+  playerScorecardByTeam: { [team: string]: PlayerScorecard };
+  recentEventsByTeams?: { [team: string]: { [key: number]: BallEvent[] } };
+  striker?: string;
+  bowler?: string;
+  editable?: boolean;
+  onChangeBowler?: () => void;
+  canChangeBowler?: boolean;
+  onAddPlayer?: (team: string, name: string) => void;
+  onRemovePlayer?: (team: string, name: string) => void;
+  canRemovePlayer?: (team: string, name: string) => boolean;
+  showHeader?: boolean;
+  hidePreferencesButton?: boolean;
+  openPreferencesTrigger?: number;
+  preferencesOnly?: boolean;
+  onClosePreferencesOnly?: () => void;
+  /** Tap a player's name (e.g. to open their player sheet). */
+  onPlayerClick?: (team: string, name: string) => void;
+}
+
+// "By balls" matches use 5-ball overs instead of the standard 6, so bowler
+// figures ("X.Y overs") and economy need the matching over length.
+const oversFromBalls = (balls: number, ballsPerOver: number = 6) =>
+  `${Math.floor(balls / ballsPerOver)}.${balls % ballsPerOver}`;
+
+const strikeRate = (stats: PlayerBattingStats) =>
+  stats.balls > 0 ? ((stats.runs / stats.balls) * 100).toFixed(1) : "0.0";
+
+const economy = (stats: PlayerBowlingStats, ballsPerOver: number = 6) => {
+  const overs = stats.balls / ballsPerOver;
+  return overs > 0 ? (stats.runsConceded / overs).toFixed(2) : "0.00";
+};
+
+const hasBatted = (stats: PlayerBattingStats) =>
+  stats.balls > 0 ||
+  stats.runs > 0 ||
+  stats.out ||
+  Boolean(stats.dismissalText);
+
+const retiredBadgeSx = {
+  px: 0.7,
+  py: 0.15,
+  borderRadius: 1.2,
+  fontSize: "calc(10px * var(--app-font-scale, 1))",
+  fontWeight: 900,
+  color: "#5a3d00",
+  background: "#ffd66b",
+  lineHeight: 1.1,
+  flexShrink: 0,
+  whiteSpace: "nowrap",
+} as const;
+
+/** How the batter's innings ended, or "-" if they're still in. */
+const dismissalLabel = (stats: PlayerBattingStats, t: (key: string) => string) =>
+  stats.out ? stats.dismissalText || t("out") : stats.retired ? t("retired hurt") : "-";
+
+const hasBowled = (stats: PlayerBowlingStats) =>
+  stats.balls > 0 || stats.runsConceded > 0 || stats.wickets > 0;
+
+const isLegalDelivery = (event: BallEvent) =>
+  event.type !== "wide" &&
+  event.type !== "no-ball" &&
+  event.type !== "no-ball-extra" &&
+  event.type !== "penalty" &&
+  event.extra_type !== "no-ball-extra" &&
+  event.extra_type !== "wide";
+
+const getEventTotalRuns = (event: BallEvent) =>
+  event.extra_type === "no-ball-extra" ? event.value + 1 : event.value;
+
+const flattenInningEvents = (
+  recentEventsByTeams:
+    | { [team: string]: { [key: number]: BallEvent[] } }
+    | undefined,
+  battingTeam: string,
+) => {
+  const overs = recentEventsByTeams?.[battingTeam] ?? {};
+  const orderedKeys = Object.keys(overs)
+    .map((k) => Number(k))
+    .filter((k) => Number.isFinite(k))
+    .sort((a, b) => a - b);
+
+  return orderedKeys.flatMap((overKey) => overs[overKey] ?? []);
+};
+
+const primaryButtonSx = {
+  textTransform: "none",
+  fontWeight: 700,
+  fontSize: "calc(14px * var(--app-font-scale, 1))",
+  minHeight: 40,
+  px: 2.25,
+  py: 0.9,
+  color: "#fff",
+  borderRadius: 2,
+  background:
+    "linear-gradient(90deg, var(--app-accent-start, #43cea2) 0%, var(--app-accent-end, #185a9d) 100%)",
+  boxShadow:
+    "0 2px 8px 0 color-mix(in srgb, var(--app-accent-end, #185a9d) 22%, transparent 78%)",
+  "&:hover": {
+    background:
+      "linear-gradient(90deg, var(--app-accent-end, #185a9d) 0%, var(--app-accent-start, #43cea2) 100%)",
+  },
+};
+
+const PlayerScorecardPanel: React.FC<PlayerScorecardPanelProps> = ({
+  teams,
+  targetScore,
+  targetNote,
+  matchLengthMode,
+  playerRosterByTeam,
+  playerScorecardByTeam,
+  recentEventsByTeams,
+  striker,
+  bowler,
+  editable = true,
+  onChangeBowler,
+  canChangeBowler = true,
+  onAddPlayer,
+  onRemovePlayer,
+  canRemovePlayer,
+  showHeader = true,
+  hidePreferencesButton = false,
+  openPreferencesTrigger = 0,
+  preferencesOnly = false,
+  onClosePreferencesOnly,
+  onPlayerClick,
+  inningNames,
+}) => {
+  const { t } = useTranslation();
+  const ballsPerOver = getBallsPerOver(matchLengthMode);
+  const [newPlayerByTeam, setNewPlayerByTeam] = useState<
+    Record<string, string>
+  >({});
+  const [isPreferencesOpen, setPreferencesOpen] = useState(false);
+  const [isManagePlayersOpen, setManagePlayersOpen] = useState(false);
+  const [manageTeam, setManageTeam] = useState<string>(teams[0] ?? "");
+  const lastHandledPreferencesTrigger = React.useRef(0);
+  const [selectedInning, setSelectedInning] = useState<"first" | "second">(
+    targetScore > 0 ? "second" : "first",
+  );
+
+  React.useEffect(() => {
+    setSelectedInning(targetScore > 0 ? "second" : "first");
+  }, [targetScore]);
+
+  React.useEffect(() => {
+    if (!teams.length) {
+      setManageTeam("");
+      return;
+    }
+    if (!teams.includes(manageTeam)) {
+      setManageTeam(teams[0]);
+    }
+  }, [teams, manageTeam]);
+
+  React.useEffect(() => {
+    if (!editable) return;
+    if (preferencesOnly) {
+      setPreferencesOpen(true);
+      return;
+    }
+    if (openPreferencesTrigger > lastHandledPreferencesTrigger.current) {
+      lastHandledPreferencesTrigger.current = openPreferencesTrigger;
+      setPreferencesOpen(true);
+    }
+  }, [openPreferencesTrigger, editable, preferencesOnly]);
+
+  const renderTeamPlayerManager = (team: string) => {
+    const players = playerRosterByTeam[team] ?? [];
+    const newName = newPlayerByTeam[team] ?? "";
+    return (
+      <Box
+        key={team}
+        sx={{
+          flex: 1,
+          minWidth: { xs: "100%", sm: 260 },
+          border:
+            "1.5px solid color-mix(in srgb, var(--app-accent-start, #43cea2) 35%, transparent 65%)",
+          borderRadius: 2,
+          p: 1.6,
+          background:
+            "linear-gradient(135deg, color-mix(in srgb, var(--app-accent-start, #43cea2) 10%, #ffffff 90%) 0%, #f8fffc 100%)",
+          boxShadow:
+            "0 4px 14px 0 color-mix(in srgb, var(--app-accent-end, #185a9d) 12%, transparent 88%)",
+        }}
+      >
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            mb: 1,
+          }}
+        >
+          <Typography
+            sx={{ fontWeight: 800, color: "var(--app-accent-text, #185a9d)" }}
+          >
+            {team} {t("Players")}
+          </Typography>
+          <Box
+            sx={{
+              px: 1.1,
+              py: 0.3,
+              borderRadius: 999,
+              fontWeight: 800,
+              fontSize: "calc(12px * var(--app-font-scale, 1))",
+              color: "var(--app-accent-text, #185a9d)",
+              border:
+                "1px solid color-mix(in srgb, var(--app-accent-start, #43cea2) 45%, transparent 55%)",
+              background:
+                "color-mix(in srgb, var(--app-accent-start, #43cea2) 10%, #ffffff 90%)",
+            }}
+          >
+            {players.length}
+          </Box>
+        </Box>
+        <Box
+          sx={{
+            display: "flex",
+            gap: 1,
+            mb: 1.2,
+            p: 1,
+            borderRadius: 2,
+            border:
+              "1.5px solid color-mix(in srgb, var(--app-accent-end, #185a9d) 20%, transparent 80%)",
+            background:
+              "color-mix(in srgb, var(--app-accent-end, #185a9d) 6%, #ffffff 94%)",
+          }}
+        >
+          <TextField
+            size="small"
+            fullWidth
+            value={newName}
+            placeholder={t("Add player")}
+            sx={{
+              "& .MuiOutlinedInput-root": {
+                borderRadius: 2,
+                background: "#fff",
+                boxShadow:
+                  "0 1px 4px 0 color-mix(in srgb, var(--app-accent-end, #185a9d) 13%, transparent 87%)",
+              },
+            }}
+            onChange={(e) =>
+              setNewPlayerByTeam((prev) => ({
+                ...prev,
+                [team]: e.target.value,
+              }))
+            }
+          />
+          <Button
+            data-ga-click="add_player"
+            variant="contained"
+            onClick={() => {
+              onAddPlayer?.(team, newName);
+              setNewPlayerByTeam((prev) => ({ ...prev, [team]: "" }));
+            }}
+            sx={{ ...primaryButtonSx, minHeight: 36, px: 2 }}
+          >
+            {t("Add")}
+          </Button>
+        </Box>
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 0.8,
+            p: 1,
+            borderRadius: 2,
+            border:
+              "1px solid color-mix(in srgb, var(--app-accent-start, #43cea2) 20%, transparent 80%)",
+            background:
+              "color-mix(in srgb, var(--app-accent-start, #43cea2) 6%, #ffffff 94%)",
+          }}
+        >
+          {players.length ? (
+            players.map((player) => (
+              <Button
+                key={`${team}-${player}`}
+                data-ga-click="remove_player"
+                size="small"
+                variant="outlined"
+                disabled={!canRemovePlayer?.(team, player)}
+                onClick={() => onRemovePlayer?.(team, player)}
+                sx={{
+                  textTransform: "none",
+                  fontWeight: 700,
+                  fontSize: "calc(12px * var(--app-font-scale, 1))",
+                  minHeight: 32,
+                  px: 1.4,
+                  py: 0.35,
+                  borderRadius: 999,
+                  borderColor:
+                    "color-mix(in srgb, var(--app-accent-start, #43cea2) 45%, transparent 55%)",
+                  color: "var(--app-accent-text, #185a9d)",
+                  background: "#fff",
+                  "&:hover": {
+                    borderColor: "var(--app-accent-start, #43cea2)",
+                    background: "linear-gradient(90deg, #fff 0%, #f3fbff 100%)",
+                  },
+                }}
+              >
+                {player} {canRemovePlayer?.(team, player) ? "×" : ""}
+              </Button>
+            ))
+          ) : (
+            <Typography
+              sx={{
+                color: "var(--app-accent-text, #185a9d)",
+                fontSize: "calc(12px * var(--app-font-scale, 1))",
+                opacity: 0.85,
+              }}
+            >
+              {t("No players added yet.")}
+            </Typography>
+          )}
+        </Box>
+      </Box>
+    );
+  };
+
+  const renderInningScorecard = (inning: "first" | "second") => {
+    const battingSide = inning === "first" ? teams[0] : teams[1];
+    const bowlingSide = inning === "first" ? teams[1] : teams[0];
+    const currentBattingSide = targetScore > 0 ? teams[1] : teams[0];
+    const currentBowlingSide = targetScore > 0 ? teams[0] : teams[1];
+    const showLiveMarkers =
+      battingSide === currentBattingSide && bowlingSide === currentBowlingSide;
+
+    const battingPlayersByInning = playerRosterByTeam[battingSide] ?? [];
+    const bowlingPlayersByInning = playerRosterByTeam[bowlingSide] ?? [];
+    const battingStats = playerScorecardByTeam[battingSide]?.batting ?? {};
+    const bowlingStats = playerScorecardByTeam[bowlingSide]?.bowling ?? {};
+    const inningEvents = flattenInningEvents(recentEventsByTeams, battingSide);
+    const seenBatters = new Set<string>();
+    const seenBowlers = new Set<string>();
+    const battingOrderFromEvents: string[] = [];
+    const bowlingOrderFromEvents: string[] = [];
+
+    inningEvents.forEach((event) => {
+      if (event.battingTeam === battingSide) {
+        const strikerName = event.striker?.trim();
+        if (strikerName && !seenBatters.has(strikerName)) {
+          seenBatters.add(strikerName);
+          battingOrderFromEvents.push(strikerName);
+        }
+        const outName = event.outBatsman?.trim();
+        if (outName && !seenBatters.has(outName)) {
+          seenBatters.add(outName);
+          battingOrderFromEvents.push(outName);
+        }
+      }
+
+      if (event.bowlingTeam === bowlingSide) {
+        const bowlerName = event.bowler?.trim();
+        if (bowlerName && !seenBowlers.has(bowlerName)) {
+          seenBowlers.add(bowlerName);
+          bowlingOrderFromEvents.push(bowlerName);
+        }
+      }
+    });
+
+    const orderedBattingPlayers = [
+      ...battingOrderFromEvents,
+      ...battingPlayersByInning.filter((player) => !seenBatters.has(player)),
+    ];
+    const orderedBowlingPlayers = [
+      ...bowlingOrderFromEvents,
+      ...bowlingPlayersByInning.filter((player) => !seenBowlers.has(player)),
+    ];
+    const battingTotals = battingPlayersByInning.reduce(
+      (acc, player) => {
+        const stats = battingStats[player];
+        if (!stats) return acc;
+        acc.runs += stats.runs;
+        if (stats.out) acc.wickets += 1;
+        return acc;
+      },
+      { runs: 0, wickets: 0 },
+    );
+    const inningsTotalRuns = inningEvents.reduce(
+      (total, event) => total + getEventTotalRuns(event),
+      0,
+    );
+    const extras = Math.max(inningsTotalRuns - battingTotals.runs, 0);
+    const yetToBat = orderedBattingPlayers.filter((player) => {
+      const stats = battingStats[player] ?? {
+        runs: 0,
+        balls: 0,
+        fours: 0,
+        sixes: 0,
+        out: false,
+        dismissalText: "",
+      };
+      const currentlyBatting = showLiveMarkers && striker === player;
+      return !hasBatted(stats) && !currentlyBatting;
+    });
+    const battingPlayersInTable = orderedBattingPlayers.filter((player) => {
+      const stats = battingStats[player] ?? {
+        runs: 0,
+        balls: 0,
+        fours: 0,
+        sixes: 0,
+        out: false,
+        dismissalText: "",
+      };
+      const currentlyBatting = showLiveMarkers && striker === player;
+      return hasBatted(stats) || currentlyBatting;
+    });
+    const yetToBowl = orderedBowlingPlayers.filter((player) => {
+      const stats = bowlingStats[player] ?? {
+        balls: 0,
+        runsConceded: 0,
+        wickets: 0,
+      };
+      const currentlyBowling = showLiveMarkers && bowler === player;
+      return !hasBowled(stats) && !currentlyBowling;
+    });
+    const bowlingPlayersInTable = orderedBowlingPlayers.filter((player) => {
+      const stats = bowlingStats[player] ?? {
+        balls: 0,
+        runsConceded: 0,
+        wickets: 0,
+      };
+      const currentlyBowling = showLiveMarkers && bowler === player;
+      return hasBowled(stats) || currentlyBowling;
+    });
+    const legalBalls = inningEvents.filter(isLegalDelivery).length;
+    const topBatter = orderedBattingPlayers.reduce<{
+      player: string;
+      stats: PlayerBattingStats;
+    } | null>((best, player) => {
+      const stats = battingStats[player];
+      if (!stats || !hasBatted(stats)) return best;
+      if (!best || stats.runs > best.stats.runs) return { player, stats };
+      return best;
+    }, null);
+    const bestBowler = orderedBowlingPlayers.reduce<{
+      player: string;
+      stats: PlayerBowlingStats;
+    } | null>((best, player) => {
+      const stats = bowlingStats[player];
+      if (!stats || !hasBowled(stats)) return best;
+      if (!best) return { player, stats };
+      if (stats.wickets > best.stats.wickets) return { player, stats };
+      if (
+        stats.wickets === best.stats.wickets &&
+        stats.runsConceded < best.stats.runsConceded
+      ) {
+        return { player, stats };
+      }
+      return best;
+    }, null);
+
+    const summaryCards = [
+      {
+        label: t("Score"),
+        value: `${inningsTotalRuns}/${battingTotals.wickets}`,
+        helper: extras > 0 ? `${t("Extras")}: ${extras}` : battingSide,
+      },
+      {
+        label: t("Overs"),
+        value: oversFromBalls(legalBalls, ballsPerOver),
+        helper: t("Batting"),
+      },
+      {
+        label: t("Top batter"),
+        value: topBatter
+          ? `${topBatter.player} ${topBatter.stats.runs}`
+          : "-",
+        helper: topBatter
+          ? `${topBatter.stats.balls} ${t("B")}, SR ${strikeRate(topBatter.stats)}`
+          : t("No batting yet"),
+      },
+      {
+        label: t("Best bowler"),
+        value: bestBowler
+          ? `${bestBowler.player} ${bestBowler.stats.wickets}W`
+          : "-",
+        helper: bestBowler
+          ? `${oversFromBalls(bestBowler.stats.balls, ballsPerOver)} ${t("O")}, ${economy(bestBowler.stats, ballsPerOver)} ${t("Econ")}`
+          : t("No bowling yet"),
+      },
+    ];
+
+    return (
+      <Box key={`scorecard-${inning}`} sx={{ mb: 0.5 }}>
+        <Box
+          sx={{
+            border:
+              "1.5px solid color-mix(in srgb, var(--app-accent-start, #43cea2) 42%, transparent 58%)",
+            borderRadius: 3,
+            p: { xs: 1, sm: 1.25 },
+            mb: 1,
+            background: statPanelBackground,
+            boxShadow:
+              "0 2px 10px 0 color-mix(in srgb, var(--app-accent-end, #185a9d) 12%, transparent 88%)",
+          }}
+        >
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(4, minmax(0, 1fr))" },
+              gap: 0.8,
+            }}
+          >
+            {summaryCards.map((card) => (
+              <Box
+                key={card.label}
+                sx={{
+                  minWidth: 0,
+                  p: { xs: 0.8, sm: 0.95 },
+                  borderRadius: 2,
+                  background: statTileBackground,
+                  border:
+                    "1px solid color-mix(in srgb, var(--app-accent-start, #43cea2) 28%, transparent 72%)",
+                }}
+              >
+                <Typography
+                  sx={{
+                    color: "var(--app-accent-text, #185a9d)",
+                    fontSize: "calc(10.5px * var(--app-font-scale, 1))",
+                    fontWeight: 700,
+                    opacity: 0.78,
+                    lineHeight: 1.15,
+                  }}
+                >
+                  {card.label}
+                </Typography>
+                <Typography
+                  sx={{
+                    mt: 0.25,
+                    color: "var(--app-accent-text, #185a9d)",
+                    fontSize: {
+                      xs: "calc(15px * var(--app-font-scale, 1))",
+                      sm: "calc(16px * var(--app-font-scale, 1))",
+                    },
+                    fontWeight: 900,
+                    lineHeight: 1.1,
+                    whiteSpace: "normal",
+                    overflowWrap: "break-word",
+                  }}
+                  title={card.value}
+                >
+                  {card.value}
+                </Typography>
+                <Typography
+                  sx={{
+                    mt: 0.25,
+                    color: "color-mix(in srgb, var(--app-accent-text, #185a9d) 78%, #202124 22%)",
+                    fontSize: "calc(10px * var(--app-font-scale, 1))",
+                    fontWeight: 700,
+                    whiteSpace: "normal",
+                    overflowWrap: "break-word",
+                  }}
+                  title={card.helper}
+                >
+                  {card.helper}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+        </Box>
+        <Box
+          sx={{
+            p: { xs: 0.85, sm: 1 },
+            borderRadius: 2.5,
+            background: "rgba(255,255,255,0.68)",
+            border:
+              "1px solid color-mix(in srgb, var(--app-accent-start, #43cea2) 26%, transparent 74%)",
+            mb: 1,
+          }}
+        >
+          <Typography
+            sx={{
+              fontWeight: 900,
+              color: "var(--app-accent-text, #185a9d)",
+              mb: 0.65,
+              fontSize: "calc(13px * var(--app-font-scale, 1))",
+            }}
+          >
+            {t("Batting")} ({battingSide})
+          </Typography>
+        <Box sx={{ borderRadius: 1.5, overflow: "hidden", background: "#fff", border: "1px solid #edf1f4", mb: 0.5 }}>
+          <Box component="table" sx={scoreTableSx}>
+            <thead>
+              <tr>
+                <th>{t("Batter")}</th>
+                <th>{t("R")}</th>
+                <th>{t("B")}</th>
+                <th>4s</th>
+                <th>6s</th>
+                <th>{t("SR")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {battingPlayersInTable.map((player) => {
+                const stats = battingStats[player] ?? {
+                  runs: 0,
+                  balls: 0,
+                  fours: 0,
+                  sixes: 0,
+                  out: false,
+                  dismissalText: "",
+                };
+                const atCrease = showLiveMarkers && !stats.out && !stats.retired;
+                return (
+                  <tr key={`bat-${inning}-${player}`}>
+                    <td>
+                      <Box
+                        component={onPlayerClick ? "button" : "span"}
+                        {...(onPlayerClick ? { type: "button", onClick: () => onPlayerClick(battingSide, player) } : {})}
+                        sx={{ ...scoreNameSx, fontWeight: atCrease ? 900 : 700, ...(onPlayerClick ? { cursor: "pointer", background: "none", border: 0, p: 0, m: 0, font: "inherit", textAlign: "left", textDecoration: "underline dotted", textUnderlineOffset: "3px", maxWidth: "100%" } : {}) }}
+                      >
+                        {player}
+                        {showLiveMarkers && striker === player ? " *" : ""}
+                      </Box>
+                      {!stats.out && stats.retired ? (
+                        <Box component="span" sx={{ ...retiredBadgeSx, ml: 0.6, display: "inline-block", verticalAlign: "middle" }}>
+                          {t("RET HURT")}
+                        </Box>
+                      ) : null}
+                      <Box component="span" sx={{ ...scoreDetailSx, color: stats.out ? "#6b7785" : "#0d6b3d", fontWeight: stats.out ? 500 : 700 }}>
+                        {stats.out ? dismissalLabel(stats, t) : stats.retired ? t("retired hurt") : t("not out")}
+                      </Box>
+                    </td>
+                    <td className="strong">{stats.runs}</td>
+                    <td>{stats.balls}</td>
+                    <td>{stats.fours}</td>
+                    <td>{stats.sixes}</td>
+                    <td>{strikeRate(stats)}</td>
+                  </tr>
+                );
+              })}
+              {yetToBat.length > 0 ? (
+                <tr className="subtle">
+                  <td colSpan={6} style={{ whiteSpace: "normal" }}>
+                    <Box component="span" sx={{ fontWeight: 800, color: "#1f2d3a" }}>{t("Yet to bat")}: </Box>
+                    <Box component="span" sx={{ color: "var(--app-accent-text, #185a9d)", fontWeight: 600 }}>{yetToBat.join(", ")}</Box>
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </Box>
+        </Box>
+        </Box>
+
+        <Box
+          sx={{
+            p: { xs: 0.85, sm: 1 },
+            borderRadius: 2.5,
+            background: "rgba(255,255,255,0.68)",
+            border:
+              "1px solid color-mix(in srgb, var(--app-accent-end, #185a9d) 22%, transparent 78%)",
+          }}
+        >
+          <Typography
+            sx={{
+              fontWeight: 900,
+              color: "var(--app-accent-text, #185a9d)",
+              mb: 0.65,
+              fontSize: "calc(13px * var(--app-font-scale, 1))",
+            }}
+          >
+            {t("Bowling")} ({bowlingSide})
+          </Typography>
+        <Box sx={{ borderRadius: 1.5, overflow: "hidden", background: "#fff", border: "1px solid #edf1f4" }}>
+          <Box component="table" sx={scoreTableSx}>
+            <thead>
+              <tr>
+                <th>{t("Bowler")}</th>
+                <th>{t("O")}</th>
+                <th>{t("R")}</th>
+                <th>{t("W")}</th>
+                <th>{t("Econ")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bowlingPlayersInTable.map((player) => {
+                const stats = bowlingStats[player] ?? {
+                  balls: 0,
+                  runsConceded: 0,
+                  wickets: 0,
+                };
+                const current = showLiveMarkers && bowler === player;
+                return (
+                  <tr key={`bowl-${inning}-${player}`}>
+                    <td>
+                      <Box
+                        component={onPlayerClick ? "button" : "span"}
+                        {...(onPlayerClick ? { type: "button", onClick: () => onPlayerClick(bowlingSide, player) } : {})}
+                        sx={{ ...scoreNameSx, fontWeight: current ? 900 : 700, ...(onPlayerClick ? { cursor: "pointer", background: "none", border: 0, p: 0, m: 0, font: "inherit", textAlign: "left", textDecoration: "underline dotted", textUnderlineOffset: "3px", maxWidth: "100%" } : {}) }}
+                      >
+                        {player}
+                        {current ? " *" : ""}
+                      </Box>
+                    </td>
+                    <td>{oversFromBalls(stats.balls, ballsPerOver)}</td>
+                    <td>{stats.runsConceded}</td>
+                    <td className="strong">{stats.wickets}</td>
+                    <td>{economy(stats, ballsPerOver)}</td>
+                  </tr>
+                );
+              })}
+              {yetToBowl.length > 0 ? (
+                <tr className="subtle">
+                  <td colSpan={5} style={{ whiteSpace: "normal" }}>
+                    <Box component="span" sx={{ fontWeight: 800, color: "#1f2d3a" }}>{t("Yet to bowl")}: </Box>
+                    <Box component="span" sx={{ color: "var(--app-accent-text, #185a9d)", fontWeight: 600 }}>{yetToBowl.join(", ")}</Box>
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </Box>
+        </Box>
+        </Box>
+        <InningsPartnerships
+          overs={recentEventsByTeams?.[battingSide]}
+          battingTeam={battingSide}
+          bowlingTeam={bowlingSide}
+          ballsPerOver={ballsPerOver}
+        />
+      </Box>
+    );
+  };
+
+  return (
+    <Paper
+      elevation={6}
+      sx={{
+        width: "100%",
+        mt: 0.5,
+        mb: editable ? { xs: 0.75, sm: 1 } : 0.35,
+        p: { xs: 0.75, sm: 1 },
+        borderRadius: 3,
+        background: statCardBackground,
+        border: "1.5px solid var(--app-accent-start, #43cea2)",
+        boxShadow:
+          "0 6px 22px 0 color-mix(in srgb, var(--app-accent-end, #185a9d) 13%, transparent 87%)",
+      }}
+    >
+      {!preferencesOnly && showHeader && (
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: { xs: "flex-start", sm: "center" },
+            gap: 1,
+            mb: 0.35,
+            flexDirection: { xs: "column", sm: "row" },
+          }}
+        >
+          <Typography
+            sx={{
+              fontWeight: 900,
+              color: "var(--app-accent-text, #185a9d)",
+              fontSize: "calc(18px * var(--app-font-scale, 1))",
+            }}
+          >
+            {t("Scorecard")}
+          </Typography>
+          {editable && !hidePreferencesButton && (
+            <Button
+              data-ga-click="open_player_preferences"
+              variant="contained"
+              onClick={() => setPreferencesOpen(true)}
+              sx={primaryButtonSx}
+            >
+              {t("Player Preferences")}
+            </Button>
+          )}
+        </Box>
+      )}
+      {!preferencesOnly &&
+        !showHeader &&
+        editable &&
+        !hidePreferencesButton && (
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mb: 0.35 }}>
+            <Button
+              data-ga-click="open_player_preferences"
+              variant="contained"
+              onClick={() => setPreferencesOpen(true)}
+              sx={primaryButtonSx}
+            >
+              {t("Player Preferences")}
+            </Button>
+          </Box>
+        )}
+      {!preferencesOnly && (
+        <Typography
+          sx={{
+            color: "var(--app-accent-text, #185a9d)",
+            mb: 0.35,
+            fontSize: "calc(12px * var(--app-font-scale, 1))",
+          }}
+        >
+          {t(
+            "Track individual match stats (batting and bowling) for this match only.",
+          )}
+        </Typography>
+      )}
+
+      {editable && !preferencesOnly && <Divider sx={{ my: 0.6 }} />}
+
+      {!preferencesOnly && (
+        <Box sx={{ mb: 1 }}>
+          <SlideTabs
+            value={selectedInning}
+            onChange={(_, nextInning) => setSelectedInning(nextInning)}
+            tone="accent"
+            fill
+          >
+            <Tab
+              data-ga-click="select_first_inning"
+              label={inningNames?.[0] ?? t("1st Inning")}
+              value="first"
+            />
+            {targetScore > 0 ? (
+              <Tab
+                data-ga-click="select_second_inning"
+                label={inningNames?.[1] ?? t("2nd Inning")}
+                value="second"
+              />
+            ) : null}
+          </SlideTabs>
+        </Box>
+      )}
+
+      {!preferencesOnly && targetNote && (
+        <Typography
+          sx={{ mb: 0.8, fontWeight: 800, color: "var(--app-accent-text, #185a9d)", fontSize: "calc(13.5px * var(--app-font-scale, 1))" }}
+        >
+          {targetNote}
+        </Typography>
+      )}
+
+      {!preferencesOnly && renderInningScorecard(selectedInning)}
+
+      <Dialog
+        open={isPreferencesOpen}
+        onClose={() => {
+          setPreferencesOpen(false);
+          if (preferencesOnly) {
+            onClosePreferencesOnly?.();
+          }
+        }}
+        fullWidth
+        maxWidth="xs"
+        disableScrollLock
+        sx={{
+          "& .MuiDialog-paper": {
+            borderRadius: 5,
+            background:
+              "linear-gradient(135deg, color-mix(in srgb, var(--app-accent-start, #43cea2) 14%, #e0eafc 86%) 0%, #f8fffc 100%)",
+            boxShadow:
+              "0 8px 32px 0 color-mix(in srgb, var(--app-accent-start, #43cea2) 35%, transparent 65%)",
+            border: "2px solid var(--app-accent-start, #43cea2)",
+            backdropFilter: "blur(8px)",
+            maxWidth: "94vw",
+            width: { xs: "94vw", md: "50vw", sm: "94vw" },
+            m: { xs: "8px", sm: 2 },
+            p: { xs: 1.5, sm: 2 },
+          },
+        }}
+      >
+        <DialogTitle
+          sx={{
+            fontWeight: 900,
+            color: "var(--app-accent-text, #185a9d)",
+            textAlign: "center",
+            pb: 0.5,
+          }}
+        >
+          <Box
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 0.8,
+              px: 2.2,
+              py: 0.6,
+              borderRadius: 999,
+              background:
+                "linear-gradient(90deg, color-mix(in srgb, var(--app-accent-start, #43cea2) 16%, #e0eafc 84%) 0%, #f8fffc 100%)",
+              border:
+                "1.5px solid color-mix(in srgb, var(--app-accent-start, #43cea2) 45%, transparent 55%)",
+              boxShadow:
+                "0 2px 10px 0 color-mix(in srgb, var(--app-accent-end, #185a9d) 16%, transparent 84%)",
+            }}
+          >
+            {t("Player Preferences")}
+          </Box>
+        </DialogTitle>
+        <DialogContent>
+          <Typography
+            sx={{
+              textAlign: "center",
+              color: "var(--app-accent-text, #185a9d)",
+              fontSize: "calc(12px * var(--app-font-scale, 1))",
+              mb: 1.5,
+              opacity: 0.9,
+            }}
+          >
+            {t("Quick actions to manage your match.")}
+          </Typography>
+          <Box sx={{ display: "grid", gap: 1.2 }}>
+            <Box
+              sx={{
+                p: 1.3,
+                borderRadius: 2,
+                border:
+                  "1.5px solid color-mix(in srgb, var(--app-accent-start, #43cea2) 35%, transparent 65%)",
+                background:
+                  "linear-gradient(135deg, color-mix(in srgb, var(--app-accent-start, #43cea2) 10%, #ffffff 90%) 0%, #f8fffc 100%)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 1,
+              }}
+            >
+              <Box>
+                <Typography
+                  sx={{
+                    fontWeight: 800,
+                    color: "var(--app-accent-text, #185a9d)",
+                  }}
+                >
+                  {t("Manage Players")}
+                </Typography>
+                <Typography
+                  sx={{
+                    fontSize: "calc(12px * var(--app-font-scale, 1))",
+                    color: "var(--app-accent-text, #185a9d)",
+                    opacity: 0.85,
+                  }}
+                >
+                  {t("Add or remove players in the roster")}
+                </Typography>
+              </Box>
+              <Button
+                data-ga-click="open_manage_players"
+                variant="contained"
+                onClick={() => {
+                  setPreferencesOpen(false);
+                  setManagePlayersOpen(true);
+                }}
+                sx={{ ...primaryButtonSx, minHeight: 36, px: 2 }}
+              >
+                {t("Open")}
+              </Button>
+            </Box>
+            <Box
+              sx={{
+                p: 1.3,
+                borderRadius: 2,
+                border:
+                  "1.5px solid color-mix(in srgb, var(--app-accent-end, #185a9d) 30%, transparent 70%)",
+                background:
+                  "linear-gradient(135deg, color-mix(in srgb, var(--app-accent-end, #185a9d) 10%, #ffffff 90%) 0%, #f8fffc 100%)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 1,
+              }}
+            >
+              <Box>
+                <Typography
+                  sx={{
+                    fontWeight: 800,
+                    color: "var(--app-accent-text, #185a9d)",
+                  }}
+                >
+                  {t("Change Bowler")}
+                </Typography>
+                <Typography
+                  sx={{
+                    fontSize: "calc(12px * var(--app-font-scale, 1))",
+                    color: "var(--app-accent-text, #185a9d)",
+                    opacity: 0.85,
+                  }}
+                >
+                  {t("Pick the next bowler for the over")}
+                </Typography>
+              </Box>
+              <Button
+                data-ga-click="change_bowler_from_preferences"
+                variant="contained"
+                disabled={!canChangeBowler}
+                onClick={() => {
+                  setPreferencesOpen(false);
+                  onChangeBowler?.();
+                  if (preferencesOnly) {
+                    onClosePreferencesOnly?.();
+                  }
+                }}
+                sx={{ ...primaryButtonSx, minHeight: 36, px: 2 }}
+              >
+                {t("Open")}
+              </Button>
+            </Box>
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            data-ga-click="close_player_preferences"
+            onClick={() => {
+              setPreferencesOpen(false);
+              if (preferencesOnly) {
+                onClosePreferencesOnly?.();
+              }
+            }}
+            variant="outlined"
+            sx={{
+              textTransform: "none",
+              fontWeight: 700,
+              borderRadius: 2,
+              px: 2.4,
+              py: 0.8,
+              color: "var(--app-accent-text, #185a9d)",
+              background: "#fff",
+              borderColor:
+                "color-mix(in srgb, var(--app-accent-start, #43cea2) 45%, transparent 55%)",
+              boxShadow:
+                "0 2px 8px 0 color-mix(in srgb, var(--app-accent-end, #185a9d) 10%, transparent 90%)",
+              "&:hover": {
+                background:
+                  "linear-gradient(90deg, var(--app-accent-start, #43cea2) 0%, #e0eafc 100%)",
+                color: "var(--app-accent-text, #185a9d)",
+                borderColor: "var(--app-accent-text, #185a9d)",
+              },
+            }}
+          >
+            {t("Close")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={isManagePlayersOpen}
+        onClose={() => {
+          setManagePlayersOpen(false);
+          if (preferencesOnly) {
+            onClosePreferencesOnly?.();
+          }
+        }}
+        fullWidth
+        maxWidth="sm"
+        disableScrollLock
+        sx={{
+          "& .MuiDialog-paper": {
+            borderRadius: 5,
+            background:
+              "linear-gradient(135deg, color-mix(in srgb, var(--app-accent-start, #43cea2) 14%, #e0eafc 86%) 0%, #f8fffc 100%)",
+            boxShadow:
+              "0 8px 32px 0 color-mix(in srgb, var(--app-accent-start, #43cea2) 35%, transparent 65%)",
+            border: "2px solid var(--app-accent-start, #43cea2)",
+            backdropFilter: "blur(8px)",
+            width: { xs: "98vw", sm: "auto" },
+            m: { xs: "8px", sm: 2 },
+            p: { xs: 1.5, sm: 2 },
+          },
+        }}
+      >
+        <DialogTitle
+          sx={{ fontWeight: 800, color: "var(--app-accent-text, #185a9d)" }}
+        >
+          {t("Manage Players")}
+        </DialogTitle>
+        <DialogContent>
+          <Box sx={{ mb: 1.25 }}>
+            <SlideTabs
+              value={manageTeam}
+              onChange={(_, nextTeam) => setManageTeam(nextTeam)}
+              tone="accent"
+              fill
+            >
+              {teams.map((team) => (
+                <Tab
+                  key={`manage-tab-${team}`}
+                  value={team}
+                  label={team}
+                  data-ga-click="manage_players_tab"
+                />
+              ))}
+            </SlideTabs>
+          </Box>
+          {manageTeam ? renderTeamPlayerManager(manageTeam) : null}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            data-ga-click="done_manage_players"
+            onClick={() => {
+              setManagePlayersOpen(false);
+              if (preferencesOnly) {
+                onClosePreferencesOnly?.();
+              }
+            }}
+            variant="contained"
+            sx={primaryButtonSx}
+          >
+            {t("Done")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Paper>
+  );
+};
+
+export default PlayerScorecardPanel;
